@@ -3,7 +3,7 @@
 
 package com.botmaker.plugin.basics.params;
 
-import com.botmaker.plugin.api.params.Param;
+import com.botmaker.bot.params.Param;
 import org.junit.jupiter.api.Test;
 
 import java.lang.annotation.ElementType;
