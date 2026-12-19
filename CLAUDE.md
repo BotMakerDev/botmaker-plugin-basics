@@ -8,8 +8,12 @@ file carried until 2026-09-28 is `git show ee3690b:CLAUDE.md` in this repository
 
 ## What this module is
 
-**Plugin #2**, `com.github.BotMakerDev:botmaker-plugin-basics` (the pom's `botmaker.plugin` names the class,
-2026-10-27): **the JDK value types and their editors, and nothing else.** Nothing
+**Plugin #2**, `com.github.BotMakerDev.botmaker-plugin-basics:basics-plugin` (the module pom's `botmaker.plugin`
+names the class, 2026-10-27; formerly `com.github.BotMakerDev:botmaker-plugin-basics`, named by its
+`botmaker.plugin.formerly`, so Studio's upgrade moves a bot naming it): **the JDK value types and their editors, and
+nothing else.** It is the module `basics-plugin` of the repository's aggregator `pom.xml` (2026-12-19, the naming
+standard of plan `../docs/superpowers/plans/2026-12-19-sdk-split.md`); the aggregator keeps the version, the old
+coordinate and the pins, the one pom sluice reads. Nothing
 here runs in a bot. The SDK depends on it so a project can edit JDK values, and a project started from the
 *Base* template depends on it directly so its Parameters window offers any type at all.
 
@@ -80,7 +84,7 @@ editor to use.
 
 ```bash
 mvn verify                                        # here
-mvn -pl botmaker-plugin-basics -am install        # from the umbrella root, with its upstreams
+mvn -pl botmaker-plugin-basics/basics-plugin -am install   # from the umbrella root, with its upstreams
 ```
 
 The pom names `botmaker-plugin-parent` as its `<parent>` (2026-10-28), like every plugin: on `main` it is the

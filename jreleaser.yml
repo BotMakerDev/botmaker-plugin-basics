@@ -36,8 +36,8 @@ project:
     homepage: https://github.com/BotMakerDev/botmaker-plugin-basics
   languages:
     java:
-      groupId: com.github.BotMakerDev
-      artifactId: botmaker-plugin-basics
+      groupId: com.github.BotMakerDev.botmaker-plugin-basics
+      artifactId: basics-plugin
       version: '21'
 
 release:

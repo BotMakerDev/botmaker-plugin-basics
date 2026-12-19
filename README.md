@@ -1,6 +1,7 @@
 # botmaker-plugin-basics
 
-**Plugin #2** (`com.github.BotMakerDev:botmaker-plugin-basics`): the JDK value types a bot's parameters are made of, and their
+**Plugin #2** (`com.github.BotMakerDev.botmaker-plugin-basics:basics-plugin`, the module `basics-plugin`; formerly
+`com.github.BotMakerDev:botmaker-plugin-basics`): the JDK value types a bot's parameters are made of, and their
 editors. Nothing in it runs in a bot.
 
 It is a **plugin**, not a platform module: Studio does not ship it, does not depend on it and does not
@@ -10,8 +11,8 @@ can declare it directly, in Project ▸ Plugins & Libraries…, so its Parameter
 
 ```xml
 <dependency>
-    <groupId>com.github.BotMakerDev</groupId>
-    <artifactId>botmaker-plugin-basics</artifactId>
+    <groupId>com.github.BotMakerDev.botmaker-plugin-basics</groupId>
+    <artifactId>basics-plugin</artifactId>
     <version><!-- latest tag: https://github.com/BotMakerDev/botmaker-plugin-basics/tags --></version>
 </dependency>
 ```
@@ -49,7 +50,7 @@ the direct entry win, and a bot then runs a version its plugin was never built a
 
 ```bash
 mvn verify                                   # here: the two laws (build(components(v)) == v, fresh() is real) and the pickers' rules
-mvn -pl botmaker-plugin-basics -am install   # from the umbrella root, with the contract and the toolkit
+mvn -pl botmaker-plugin-basics/basics-plugin -am install   # from the umbrella root, with the contract and the toolkit
 ```
 
 ## Releasing
