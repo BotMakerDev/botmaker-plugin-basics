@@ -7,7 +7,7 @@ tags the umbrella's `release.sh` cuts. Write under `## [Unreleased]`: the versio
 while the prose is being written — it is what the decide pass computes — and the release stamps it onto the
 heading in that module's own release commit.
 
-## [Unreleased]
+## [0.15.0] — 2026-12-21
 
 ### Changed
 
@@ -15,6 +15,7 @@ heading in that module's own release commit.
   `com.github.BotMakerDev.botmaker-plugin-basics:basics-plugin`, under the repository's aggregator pom, which keeps
   the version. Its pom names the former coordinate, `com.github.BotMakerDev:botmaker-plugin-basics`, as
   `botmaker.plugin.formerly`, so Studio's upgrade moves a bot that declared it.
+- Built against botmaker-plugin-parent 0.10.0 (was 0.9.1).
 
 ## [0.14.1] — 2026-12-15
 

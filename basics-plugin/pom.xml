@@ -13,7 +13,7 @@
     <parent>
         <groupId>com.github.BotMakerDev</groupId>
         <artifactId>botmaker-plugin-basics</artifactId>
-        <version>0.14.1</version>
+        <version>0.15.0</version>
     </parent>
 
     <!--
