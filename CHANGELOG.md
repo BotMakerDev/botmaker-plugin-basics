@@ -7,6 +7,12 @@ tags the umbrella's `release.sh` cuts. Write under `## [Unreleased]`: the versio
 while the prose is being written — it is what the decide pass computes — and the release stamps it onto the
 heading in that module's own release commit.
 
+## [0.15.1] — 2026-12-23
+
+### Changed
+
+- Built against botmaker-plugin-parent 0.10.1 (was 0.10.0).
+
 ## [0.15.0] — 2026-12-21
 
 ### Changed
