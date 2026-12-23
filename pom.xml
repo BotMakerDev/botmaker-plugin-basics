@@ -19,7 +19,7 @@
     <parent>
         <groupId>com.github.BotMakerDev</groupId>
         <artifactId>botmaker-plugin-parent</artifactId>
-        <version>v0.10.1</version>
+        <version>0.10.2-SNAPSHOT</version>
         <relativePath>../botmaker-plugin-parent/pom.xml</relativePath>
     </parent>
 
@@ -27,7 +27,7 @@
     <artifactId>botmaker-plugin-basics</artifactId>
     <!-- Real: -SNAPSHOT on main, the release version on a tag; only the release moves it (umbrella
          docs/refactor/43-real-versions.md). The module inherits it. -->
-    <version>0.15.1</version>
+    <version>0.15.2-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>BotMaker Basics (repository)</name>
     <description>The basics plugin's repository.</description>
