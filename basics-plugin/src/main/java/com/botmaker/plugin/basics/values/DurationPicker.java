@@ -48,6 +48,10 @@ final class DurationPicker {
             Spinner<Long> spinner = new Spinner<>(new UnitFactory(unit));
             spinner.setEditable(true);
             spinner.setPrefWidth(unit == Unit.MILLIS ? 84 : 72);
+            // A refused entry is shown as the value it kept, not left in the box looking accepted.
+            spinner.getEditor().focusedProperty().addListener((o, was, is) -> {
+                if (!is) spinner.getEditor().setText(Long.toString(spinner.getValue()));
+            });
             spinners.put(unit, spinner);
             row.getChildren().addAll(spinner, new Label(unit.suffix()));
         }
@@ -97,7 +101,7 @@ final class DurationPicker {
                     try {
                         return Math.max(0L, Long.parseLong(text == null ? "" : text.trim()));
                     } catch (NumberFormatException e) {
-                        return 0L;   // a half-typed box is a normal state, not an error
+                        return getValue();   // a half-typed box is a normal state: it keeps the number it had
                     }
                 }
             });

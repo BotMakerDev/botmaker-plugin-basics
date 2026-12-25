@@ -24,6 +24,11 @@ heading in that module's own release commit.
   which shows the expression as its prompt.
 - A text, number or character the host refuses is tried again by the next Enter or on leaving the field, and a refused
   step or Special… character leaves the field as it was.
+- **A number that does not fit is not written** (2026-12-25): `2147483648` in an `int` stays as typed, marked wrong, with
+  the reason as its tooltip, as does `2.6` in a whole number's field, which was rounded. Large whole numbers are kept to the
+  last digit, and a step past the last number, or from a text that is no number, does nothing.
+- A letter in a box of the Duration window keeps the number the box had; it was read as `0`.
+- A day or a month shown read-only shows its expression when it is not a plain value; it was blank.
 
 ## [0.15.1] — 2026-12-23
 

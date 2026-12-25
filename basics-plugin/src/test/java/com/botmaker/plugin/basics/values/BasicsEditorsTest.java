@@ -5,10 +5,12 @@ package com.botmaker.plugin.basics.values;
 
 import com.botmaker.plugin.toolkit.testing.TestContexts;
 import com.botmaker.plugin.toolkit.testing.TestScreen;
+import javafx.css.PseudoClass;
 import javafx.event.ActionEvent;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
@@ -16,8 +18,10 @@ import javafx.scene.input.KeyEvent;
 import javafx.stage.Window;
 import org.junit.jupiter.api.Test;
 
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalTime;
+import java.time.Month;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -175,6 +179,82 @@ class BasicsEditorsTest {
             field.setText("x");
             field.fireEvent(new ActionEvent());
             assertEquals("text", field.getPromptText());
+        });
+    }
+
+    /** A number the type cannot hold stays as typed, marked, and the bot keeps the one it had. */
+    @Test
+    void a_number_that_does_not_fit_is_not_written() {
+        var whole = TestContexts.typedSlot(int.class, "4").withValue(4);
+        TestScreen.visit(() -> BasicsEditors.whole(whole), field -> {
+            for (String wrong : List.of("2147483648", "9223372036854775808", "2.6", "x")) {
+                field.setText(wrong);
+                field.fireEvent(new ActionEvent());
+                assertEquals(wrong, field.getText());
+                assertTrue(field.getPseudoClassStates().contains(PseudoClass.getPseudoClass("error")), wrong);
+            }
+        });
+        assertEquals(0, whole.writes());
+        assertEquals(4, whole.value());
+    }
+
+    @Test
+    void a_large_whole_number_is_shown_written_and_stepped_exactly() {
+        var slot = TestContexts.typedSlot(long.class, "9007199254740993L").withValue(9007199254740993L);
+        TestScreen.visit(() -> BasicsEditors.whole(slot), field -> {
+            assertEquals("9007199254740993", field.getText());
+            up(field);
+            assertEquals("9007199254740994", field.getText());
+            field.setText("9007199254740995");
+        });
+        assertEquals(9007199254740995L, slot.value());
+    }
+
+    /** No step past the last number of a type, from an infinite one, or from a text that is no number. */
+    @Test
+    void a_step_with_nowhere_to_go_writes_nothing() {
+        var whole = TestContexts.typedSlot(int.class, "2147483647").withValue(Integer.MAX_VALUE);
+        TestScreen.visit(() -> BasicsEditors.whole(whole), field -> {
+            up(field);
+            assertEquals("2147483647", field.getText());
+        });
+        assertEquals(0, whole.writes());
+        var counted = TestContexts.typedSlot(long.class, "Long.MAX_VALUE").withValue(Long.MAX_VALUE);
+        TestScreen.visit(() -> BasicsEditors.whole(counted), BasicsEditorsTest::up);
+        assertEquals(0, counted.writes());
+
+        var decimal = TestContexts.typedSlot(double.class, "1.0 / 0").withValue(Double.POSITIVE_INFINITY);
+        TestScreen.visit(() -> BasicsEditors.decimal(decimal), field -> {
+            assertEquals("Infinity", field.getText());
+            up(field);
+        });
+        assertEquals(0, decimal.writes());
+
+        var typed = TestContexts.typedSlot(int.class, "4").withValue(4);
+        TestScreen.visit(() -> BasicsEditors.whole(typed), field -> {
+            field.setText("12a");
+            up(field);
+            assertEquals("12a", field.getText());
+        });
+        assertEquals(0, typed.writes());
+    }
+
+    @Test
+    void a_very_large_decimal_keeps_its_spelling() {
+        var slot = TestContexts.typedSlot(double.class, "1e300").withValue(1e300);
+        TestScreen.visit(() -> BasicsEditors.decimal(slot), field -> assertEquals("1.0E300", field.getText()));
+        assertEquals(0, slot.writes());
+    }
+
+    @Test
+    void a_preview_shows_what_it_cannot_read_as_written() {
+        TestScreen.onFx(() -> {
+            assertEquals("today.getDayOfWeek()", ((Label) BasicsEditors.dayOfWeekPreview(
+                    TestContexts.typedSlot(DayOfWeek.class, "today.getDayOfWeek()"))).getText());
+            assertEquals("today.getMonth()", ((Label) BasicsEditors.monthPreview(
+                    TestContexts.typedSlot(Month.class, "today.getMonth()"))).getText());
+            assertEquals("", ((Label) BasicsEditors.monthPreview(TestContexts.typedSlot(Month.class, ""))).getText());
+            return null;
         });
     }
 

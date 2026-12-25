@@ -9,6 +9,8 @@ import java.time.DayOfWeek;
 import java.time.Month;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -26,21 +28,30 @@ class PickRulesTest {
 
     @Test
     void aWholeNumberStepsByOneOrTenWithShift() {
-        assertEquals(4, PickRules.step(3, true, "3", 1, false));
-        assertEquals(-7, PickRules.step(3, true, "3", -1, true));
+        assertEquals(OptionalLong.of(4), PickRules.step(3L, 1, false));
+        assertEquals(OptionalLong.of(-7), PickRules.step(3L, -1, true));
+        assertEquals(OptionalLong.of(9007199254740993L), PickRules.step(9007199254740992L, 1, false));
+        assertEquals(OptionalLong.empty(), PickRules.step(Long.MAX_VALUE, 1, false));
     }
 
     @Test
     void aDecimalStepsByItsLastWrittenPlace() {
-        assertEquals(1.26, PickRules.step(1.25, false, "1.25", 1, false), 1e-9);
-        assertEquals(1.35, PickRules.step(1.25, false, "1.25", 1, true), 1e-9);
+        assertEquals(1.26, PickRules.step(1.25, "1.25", 1, false).orElseThrow(), 1e-9);
+        assertEquals(1.35, PickRules.step(1.25, "1.25", 1, true).orElseThrow(), 1e-9);
         // One decimal place at least: "2" typed into a decimal field steps by a tenth.
-        assertEquals(1.9, PickRules.step(2.0, false, "2", -1, false), 1e-9);
+        assertEquals(1.9, PickRules.step(2.0, "2", -1, false).orElseThrow(), 1e-9);
+    }
+
+    @Test
+    void thereIsNoStepFromAnInfiniteNumberOrFromNone() {
+        for (double value : new double[] {Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NaN}) {
+            assertEquals(OptionalDouble.empty(), PickRules.step(value, "", 1, false));
+        }
     }
 
     @Test
     void aStepLandsOnTheGridWithoutFloatingPointNoise() {
-        assertEquals(0.3, PickRules.step(0.2, false, "0.2", 1, false));
+        assertEquals(OptionalDouble.of(0.3), PickRules.step(0.2, "0.2", 1, false));
         assertEquals(0.30000000000000004, 0.2 + 0.1, "the noise the rounding exists to remove");
     }
 

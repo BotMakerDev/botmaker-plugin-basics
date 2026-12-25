@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalLong;
 
 /**
  * The rules behind basics' reviewed pickers (picker 6e3) — names, steps and characters — kept apart from
@@ -42,15 +44,28 @@ public final class PickRules {
     }
 
     /**
-     * {@code value} moved one step in {@code direction} (+1 or -1): 1 for a whole number; for a decimal, one
-     * unit of the last place {@code typed} shows, a tenth at least. Shift is ×10. The result is rounded to that
-     * place, so stepping 0.2 by a tenth lands on 0.3 and not on 0.30000000000000004.
+     * A whole {@code value} moved by 1 in {@code direction} (+1 or -1), or by 10 with Shift. Empty when that is
+     * past the last number a {@code long} holds.
      */
-    public static double step(double value, boolean whole, String typed, int direction, boolean shift) {
-        int places = whole ? 0 : Math.max(1, decimals(typed));
+    public static OptionalLong step(long value, int direction, boolean shift) {
+        try {
+            return OptionalLong.of(Math.addExact(value, Integer.signum(direction) * (shift ? 10 : 1)));
+        } catch (ArithmeticException pastTheLast) {
+            return OptionalLong.empty();
+        }
+    }
+
+    /**
+     * A decimal {@code value} moved in {@code direction} (+1 or -1) by one unit of the last place {@code typed}
+     * shows, a tenth at least, or by ten of them with Shift. The result is rounded to that place, so stepping 0.2
+     * by a tenth lands on 0.3 and not on 0.30000000000000004. Empty for a value that is infinite or no number.
+     */
+    public static OptionalDouble step(double value, String typed, int direction, boolean shift) {
+        if (!Double.isFinite(value)) return OptionalDouble.empty();
+        int places = Math.max(1, decimals(typed));
         BigDecimal unit = BigDecimal.ONE.movePointLeft(places).multiply(BigDecimal.valueOf(shift ? 10 : 1));
         BigDecimal next = BigDecimal.valueOf(value).add(unit.multiply(BigDecimal.valueOf(Integer.signum(direction))));
-        return next.setScale(places, RoundingMode.HALF_UP).doubleValue();
+        return OptionalDouble.of(next.setScale(places, RoundingMode.HALF_UP).doubleValue());
     }
 
     /** How many digits {@code typed} shows after its decimal point; 0 for none or for text that is no number. */

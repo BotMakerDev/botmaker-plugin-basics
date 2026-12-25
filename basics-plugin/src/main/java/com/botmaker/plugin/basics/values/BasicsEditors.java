@@ -39,6 +39,8 @@ import java.time.Month;
 import java.time.OffsetTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalLong;
 
 /**
  * The widgets for {@link BasicsTypes}' eleven.
@@ -211,26 +213,24 @@ public final class BasicsEditors {
     /**
      * A number field that writes as the type the field is declared as.
      *
-     * <p>{@link Values#setNumber} decides the box from {@link ValueContext#type()}, so the same widget
-     * serves an {@code int} field and a {@code long} one without either of them writing {@code 3.0}.
-     * Unreadable text is left alone rather than written as zero: somebody halfway through typing
-     * {@code -} has not asked for anything yet.
+     * <p>{@link Values#writeNumber(ValueContext, long)} decides the box from {@link ValueContext#type()}, so the
+     * same widget serves an {@code int} field and a {@code long} one without either of them writing {@code 3.0},
+     * and refuses a number the type cannot hold. A whole number is read, stepped and written as a {@code long},
+     * never through a {@code double}, which skips some past 2<sup>53</sup>.
+     *
+     * <p>Text that is no number, or one that does not fit, stays as typed and is marked wrong: written as zero, or
+     * cut to what fits, it would lose what the person meant.
      *
      * <p>An expression the host cannot read is the empty field's prompt, as written, and there is no step from it
      * until a number is typed.
      */
     private static Node number(ValueContext ctx, boolean whole) {
-        double held = Values.number(ctx, Double.NaN);
-        String shown = Slots.isEmpty(ctx) || Double.isNaN(held) ? ""
-                : whole ? Long.toString(Math.round(held)) : trim(held);
+        String shown = Slots.isEmpty(ctx) ? "" : heldNumber(ctx, whole).orElse("");
         String zero = whole ? "0" : "0.0";
         TextField[] shownIn = new TextField[1];
         // No range (2026-10-29): a plain number holds any value; a value with limits is a type of its own.
-        TextField field = Fields.writing(shown, unreadNumber(ctx) ? Slots.raw(ctx) : zero, typed -> {
-            // Left as typed. A cell that silently replaced it with 0 would lose what the user meant,
-            // and a cell that refused would be refusing for a reason it cannot explain.
-            if (!isNumber(typed)) return Optional.of("Not a number.");
-            Optional<String> refused = Values.writeNumber(ctx, Double.parseDouble(typed.trim()));
+        TextField field = Fields.writing(shown, unreadNumber(ctx, whole) ? Slots.raw(ctx) : zero, typed -> {
+            Optional<String> refused = writeTyped(ctx, whole, typed);
             if (refused.isEmpty()) shownIn[0].setPromptText(zero);
             return refused;
         });
@@ -240,32 +240,62 @@ public final class BasicsEditors {
         // The stepper (picker 6e3): ▲/▼, the arrow keys and the wheel move by one, or by the last decimal place
         // shown; Shift is ×10. Each step writes, like typing a number and pressing Enter.
         BooleanBinding nothingToStep = Bindings.createBooleanBinding(
-                () -> !isNumber(field.getText()) && unreadNumber(ctx), field.textProperty());
-        return Fields.stepped(field, (direction, shift) -> {
-            double current;
-            try {
-                current = Double.parseDouble(field.getText().trim());
-            } catch (NumberFormatException notANumber) {
-                current = 0;
-            }
-            double next = PickRules.step(current, whole, field.getText(), direction, shift);
-            Optional<String> refused = Fields.show(field, whole ? Long.toString(Math.round(next)) : trim(next),
-                    () -> Values.writeNumber(ctx, next));
-            if (refused.isEmpty()) field.setPromptText(zero);
-        }, nothingToStep);
+                () -> field.getText().isBlank() && unreadNumber(ctx, whole), field.textProperty());
+        return Fields.stepped(field, (direction, shift) ->
+                stepped(field.getText(), whole, direction, shift).ifPresent(next -> {
+                    if (Fields.show(field, next, () -> writeTyped(ctx, whole, next)).isEmpty()) {
+                        field.setPromptText(zero);
+                    }
+                }), nothingToStep);
+    }
+
+    /** The number the slot holds, as its field shows it, or empty when the host reads none. */
+    private static Optional<String> heldNumber(ValueContext ctx, boolean whole) {
+        if (whole) return Values.wholeNumber(ctx).stream().mapToObj(Long::toString).findFirst();
+        double held = Values.number(ctx, Double.NaN);
+        return Double.isNaN(held) ? Optional.empty() : Optional.of(trim(held));
     }
 
     /** Whether the slot holds an expression the host reads no number from. */
-    private static boolean unreadNumber(ValueContext ctx) {
-        return Double.isNaN(Values.number(ctx, Double.NaN)) && !Slots.isEmpty(ctx);
+    private static boolean unreadNumber(ValueContext ctx, boolean whole) {
+        return heldNumber(ctx, whole).isEmpty() && !Slots.isEmpty(ctx);
     }
 
-    private static boolean isNumber(String typed) {
+    /** Writes the number {@code typed} says, or answers why not. */
+    private static Optional<String> writeTyped(ValueContext ctx, boolean whole, String typed) {
+        if (whole) {
+            OptionalLong number = wholeOf(typed);
+            return number.isPresent() ? Values.writeNumber(ctx, number.getAsLong())
+                    : Optional.of("Not a whole number, or one too large.");
+        }
+        OptionalDouble number = decimalOf(typed);
+        return number.isPresent() ? Values.writeNumber(ctx, number.getAsDouble()) : Optional.of("Not a number.");
+    }
+
+    /** What a step from {@code typed} shows, an empty field counting as zero, or empty when there is no such step. */
+    private static Optional<String> stepped(String typed, boolean whole, int direction, boolean shift) {
+        String from = typed.isBlank() ? "0" : typed;
+        if (whole) {
+            return wholeOf(from).stream().mapToObj(number -> PickRules.step(number, direction, shift))
+                    .flatMapToLong(OptionalLong::stream).mapToObj(Long::toString).findFirst();
+        }
+        return decimalOf(from).stream().mapToObj(number -> PickRules.step(number, from, direction, shift))
+                .flatMapToDouble(OptionalDouble::stream).mapToObj(BasicsEditors::trim).findFirst();
+    }
+
+    private static OptionalLong wholeOf(String typed) {
         try {
-            Double.parseDouble(typed.trim());
-            return true;
+            return OptionalLong.of(Long.parseLong(typed.trim()));
+        } catch (NumberFormatException notAWholeNumber) {
+            return OptionalLong.empty();
+        }
+    }
+
+    private static OptionalDouble decimalOf(String typed) {
+        try {
+            return OptionalDouble.of(Double.parseDouble(typed.trim()));
         } catch (NumberFormatException notANumber) {
-            return false;
+            return OptionalDouble.empty();
         }
     }
 
@@ -413,12 +443,14 @@ public final class BasicsEditors {
 
     /** A day of the week, read-only, short. */
     public static Node dayOfWeekPreview(ValueContext ctx) {
-        return new Label(ctx.value(DayOfWeek.class).map(PickRules::shortName).orElse(""));
+        return new Label(ctx.value(DayOfWeek.class).map(PickRules::shortName)
+                .orElseGet(() -> Slots.sourceOr(ctx, "")));
     }
 
     /** A month, read-only, in full. */
     public static Node monthPreview(ValueContext ctx) {
-        return new Label(ctx.value(Month.class).map(PickRules::longName).orElse(""));
+        return new Label(ctx.value(Month.class).map(PickRules::longName)
+                .orElseGet(() -> Slots.sourceOr(ctx, "")));
     }
 
     /** An offset from UTC: a pill naming it ({@code UTC+02:00}) that opens every offset clocks keep. */
@@ -485,9 +517,13 @@ public final class BasicsEditors {
         return true;
     }
 
+    /** The first whole number after which a {@code double} skips some: from there one is shown as Java writes it. */
+    private static final double LAST_WHOLE = 0x1p53;
+
     /** A whole number reads as one — {@code 3}, not {@code 3.0}. */
     private static String trim(double value) {
-        return value == Math.rint(value) ? Long.toString(Math.round(value)) : Double.toString(value);
+        return value == Math.rint(value) && Math.abs(value) < LAST_WHOLE
+                ? Long.toString(Math.round(value)) : Double.toString(value);
     }
 
     private static javafx.scene.paint.Color fx(Color awt) {
