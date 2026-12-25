@@ -9,6 +9,10 @@ heading in that module's own release commit.
 
 ## [Unreleased]
 
+### Changed
+
+- The pom says the plugin has no library to compare (`botmaker.library` is `none`), so `botmaker plugin check` passes.
+
 ### Fixed
 
 - **A text or number field only visited keeps what the bot wrote** (2026-12-25): line breaks and tabs, `1_000`, and an

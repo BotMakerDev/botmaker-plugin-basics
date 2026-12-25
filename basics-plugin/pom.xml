@@ -60,6 +60,8 @@
         <!-- The coordinate this plugin had before the naming standard: Studio's upgrade moves a bot naming it here
              (plugin-host's LoadedPlugin.formerly, plan 2026-12-19-sdk-split.md phase 6). -->
         <botmaker.plugin.formerly>com.github.BotMakerDev:botmaker-plugin-basics</botmaker.plugin.formerly>
+        <!-- Its library is the JDK, so `botmaker plugin check` has none to compare. -->
+        <botmaker.library>none</botmaker.library>
         <junit.version>5.10.2</junit.version>
     </properties>
 
