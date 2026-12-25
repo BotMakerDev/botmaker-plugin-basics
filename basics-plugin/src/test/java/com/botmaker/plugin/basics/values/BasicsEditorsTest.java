@@ -71,9 +71,65 @@ class BasicsEditorsTest {
 
     @Test
     void ok_on_an_unchanged_text_writes_nothing() {
-        var slot = TestContexts.typedSlot(String.class, "File.separator");
-        TestScreen.visit(() -> BasicsEditors.text(slot), field -> okInTheWindow(field, ""));
+        var slot = TestContexts.typedSlot(String.class, "\"old\"").withValue("old");
+        TestScreen.visit(() -> BasicsEditors.text(slot), field -> okInTheWindow(field, "old"));
         assertEquals(0, slot.writes());
+    }
+
+    /** Enter in the empty row, or OK in the empty window, is the person's word for an empty text. */
+    @Test
+    void an_empty_text_can_replace_an_unreadable_one() {
+        var row = TestContexts.typedSlot(String.class, "File.separator");
+        TestScreen.visit(() -> BasicsEditors.text(row), field -> field.fireEvent(new ActionEvent()));
+        assertEquals("", row.value());
+        assertEquals(1, row.writes());
+
+        var window = TestContexts.typedSlot(String.class, "File.separator");
+        TestScreen.visit(() -> BasicsEditors.text(window), field -> {
+            okInTheWindow(field, "");
+            assertEquals("text", field.getPromptText());
+        });
+        assertEquals("", window.value());
+        assertEquals(1, window.writes());
+    }
+
+    /** A refused text, number or character is tried again by the next Enter. */
+    @Test
+    void a_refused_value_is_tried_again() {
+        var text = TestContexts.typedSlot(String.class, "\"old\"").withValue("old").withRefusal("no");
+        var number = TestContexts.typedSlot(int.class, "4").withValue(4).withRefusal("no");
+        var character = TestContexts.typedSlot(char.class, "'a'").withValue('a').withRefusal("no");
+        TestScreen.visit(() -> BasicsEditors.text(text), field -> enterTwice(field, "new", text));
+        TestScreen.visit(() -> BasicsEditors.whole(number), field -> enterTwice(field, "7", number));
+        TestScreen.visit(() -> BasicsEditors.character(character), field -> enterTwice(field, "b", character));
+        assertEquals("new", text.value());
+        assertEquals(7, number.value());
+        assertEquals('b', character.value());
+    }
+
+    /** What the host refused is not shown as if written: the field is as it was. */
+    @Test
+    void a_refused_step_or_special_character_leaves_the_field() {
+        var number = TestContexts.typedSlot(int.class, "4").withValue(4).withRefusal("no");
+        TestScreen.visit(() -> BasicsEditors.whole(number), field -> {
+            up(field);
+            assertEquals("4", field.getText());
+            field.setText("8");
+            up(field);
+            assertEquals("8", field.getText());
+            number.withRefusal(null);
+        });
+        assertEquals(8, number.value());
+
+        var character = TestContexts.typedSlot(char.class, "'a'").withValue('a').withRefusal("no");
+        TestScreen.visit(() -> BasicsEditors.character(character), field -> {
+            pickInTheWindow(field, "Special…", "space");
+            assertEquals("a", field.getText());
+            character.withRefusal(null);
+            pickInTheWindow(field, "Special…", "space");
+            assertEquals("space", field.getText());
+        });
+        assertEquals(' ', character.value());
     }
 
     @Test
@@ -126,18 +182,42 @@ class BasicsEditorsTest {
         field.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.UP, false, false, false, false));
     }
 
+    /** {@code typed} and Enter while {@code slot} refuses, then Enter alone once it accepts. */
+    private static void enterTwice(TextField field, String typed, TestContexts.Recording slot) {
+        field.setText(typed);
+        field.fireEvent(new ActionEvent());
+        assertEquals(0, slot.writes());
+        slot.withRefusal(null);
+        field.fireEvent(new ActionEvent());
+        assertEquals(1, slot.writes());
+    }
+
     /** ⤢, {@code text} typed in its window, OK. */
     private static void okInTheWindow(TextField field, String text) {
-        List<Window> before = List.copyOf(Window.getWindows());
-        button(field, "⤢").fire();
-        Parent window = Window.getWindows().stream().filter(each -> !before.contains(each)).findFirst().orElseThrow()
-                .getScene().getRoot();
+        Parent window = opened(field, "⤢");
         ((TextArea) find(window, TextArea.class::isInstance)).setText(text);
         ((Button) find(window, each -> each instanceof Button button && button.isDefaultButton())).fire();
     }
 
+    /** The button {@code opens} beside the field, then the one saying {@code pick} in its window. */
+    private static void pickInTheWindow(TextField field, String opens, String pick) {
+        button(opened(field, opens), pick).fire();
+    }
+
+    /** The window the button {@code opens} beside the field opened. */
+    private static Parent opened(TextField field, String opens) {
+        List<Window> before = List.copyOf(Window.getWindows());
+        button(field, opens).fire();
+        return Window.getWindows().stream().filter(each -> !before.contains(each)).findFirst().orElseThrow()
+                .getScene().getRoot();
+    }
+
     private static Button button(TextField field, String label) {
-        return (Button) find(field.getParent(), each -> each instanceof Button one && label.equals(one.getText()));
+        return button(field.getParent(), label);
+    }
+
+    private static Button button(Parent parent, String label) {
+        return (Button) find(parent, each -> each instanceof Button one && label.equals(one.getText()));
     }
 
     private static Node find(Node from, Predicate<Node> wanted) {

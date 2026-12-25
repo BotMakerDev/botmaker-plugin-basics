@@ -16,6 +16,10 @@ heading in that module's own release commit.
   a number is typed.
 - A text of several lines, or with a tab, is only shown in its row; ⤢ edits it. After OK there the row shows the new
   text, and OK on an unchanged text writes nothing.
+- An empty text can replace an expression that is not a plain text: Enter in the empty row, or OK in ⤢'s empty window,
+  which shows the expression as its prompt.
+- A text, number or character the host refuses is tried again by the next Enter or on leaving the field, and a refused
+  step or Special… character leaves the field as it was.
 
 ## [0.15.1] — 2026-12-23
 

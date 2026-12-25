@@ -30,13 +30,13 @@ its own.
   type a `PluginType.value(…)` whose factory is a method
   reference (`LocalDate::of`, `Color::new`) with its parts' accessors, the build derived by invoking it — a
   value out of range builds nothing and is shown as written.
-- **`BasicsEditors`** draws them out of the toolkit's shapes (`Fields.committing`, `Fields.stepped`,
+- **`BasicsEditors`** draws them out of the toolkit's shapes (`Fields.writing`, `Fields.stepped`,
   `Modals.form`, `Pills`, `Slots.sourceOr`). `DurationPicker` (presets, spinners that carry, the length in
   words) draws `Duration`, and `TimeDial` (a 24h two-ring clock) draws `LocalTime` and `OffsetTime`.
 - **The pickers' rules are pure and tested without a screen**: `PickRules`, `DurationParts`/`DurationText`,
   `ClockDial`/`TimeText`. Both views write only through `BasicsEditors.commit` — what was picked, and only
   when it differs from what was read — so opening a picker and pressing OK leaves the file byte-identical. The text
-  and number fields keep the same rule through `Fields.committing`, and show what they wrote another way (a step, ⤢'s
+  and number fields keep the same rule through `Fields.writing`, and show what they wrote another way (a step, ⤢'s
   OK) with `Fields.show`; `BasicsEditorsTest` visits them on the toolkit's `TestScreen`.
 
 ## The two rules that decide everything here

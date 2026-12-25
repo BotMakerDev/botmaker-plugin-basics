@@ -38,6 +38,7 @@ import java.time.LocalTime;
 import java.time.Month;
 import java.time.OffsetTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
 
 /**
  * The widgets for {@link BasicsTypes}' eleven.
@@ -84,25 +85,30 @@ public final class BasicsEditors {
      * for text too long for a row (picker 6e3). OK writes a changed text; Cancel writes nothing.
      *
      * <p>A text of several lines, or with a tab, is only shown in the row: a one-line field drops both, so an edit
-     * there would lose them. ⤢ edits it.
+     * there would lose them. ⤢ edits it. An expression the host cannot read is the prompt of both, and Enter in the
+     * empty row or OK in the empty window writes an empty text over it.
      */
     public static Node text(ValueContext ctx) {
         TextField[] shownIn = new TextField[1];
-        TextField field = Fields.committing("", "", typed -> {
-            if (ctx.set(typed).isEmpty()) shownIn[0].setPromptText(TEXT_PROMPT);
+        TextField field = Fields.writing("", "", typed -> {
+            Optional<String> refused = ctx.set(typed);
+            if (refused.isEmpty()) shownIn[0].setPromptText(TEXT_PROMPT);
+            return refused;
         });
         shownIn[0] = field;
-        showText(field, Values.text(ctx, ""),
-                ctx.value(String.class).isPresent() ? TEXT_PROMPT : Slots.sourceOr(ctx, TEXT_PROMPT));
+        Optional<String> held = ctx.value(String.class);
+        showText(field, held.orElse(null), held.isPresent() ? TEXT_PROMPT : Slots.sourceOr(ctx, TEXT_PROMPT));
         Button expand = Pills.icon("⤢", () -> {
+            boolean readable = ctx.value(String.class).isPresent();
             TextArea area = new TextArea(Values.text(ctx, ""));
+            if (!readable) area.setPromptText(Slots.raw(ctx));
             area.setWrapText(true);
             area.setPrefRowCount(8);
             area.setPrefColumnCount(40);
             String before = area.getText();
             Modals.form(ctx, "Text", area, () -> {
                 String after = area.getText();
-                if (after.equals(before) || ctx.set(after).isPresent()) return;
+                if (readable && after.equals(before) || ctx.set(after).isPresent()) return;
                 showText(field, after, TEXT_PROMPT);
             });
         });
@@ -113,11 +119,14 @@ public final class BasicsEditors {
         return row;
     }
 
-    /** Shows {@code text} in the row's field, which can be typed in only when it holds the whole of it. */
+    /**
+     * Shows {@code text}, or {@code null} for one the host cannot read, in the row's field, which can be typed in only
+     * when it holds the whole of it.
+     */
     private static void showText(TextField field, String text, String prompt) {
         Fields.show(field, text);
         field.setPromptText(prompt);
-        boolean whole = field.getText().equals(text);
+        boolean whole = text == null || field.getText().equals(text);
         field.setEditable(whole);
         field.setTooltip(whole ? null : new Tooltip("This text has several lines or a tab: ⤢ edits it"));
     }
@@ -217,14 +226,13 @@ public final class BasicsEditors {
         String zero = whole ? "0" : "0.0";
         TextField[] shownIn = new TextField[1];
         // No range (2026-10-29): a plain number holds any value; a value with limits is a type of its own.
-        TextField field = Fields.committing(shown, unreadNumber(ctx) ? Slots.raw(ctx) : zero, typed -> {
-            try {
-                Values.setNumber(ctx, Double.parseDouble(typed.trim()));
-                if (!unreadNumber(ctx)) shownIn[0].setPromptText(zero);
-            } catch (NumberFormatException notANumber) {
-                // Left as typed. A cell that silently replaced it with 0 would lose what the user meant,
-                // and a cell that refused would be refusing for a reason it cannot explain.
-            }
+        TextField field = Fields.writing(shown, unreadNumber(ctx) ? Slots.raw(ctx) : zero, typed -> {
+            // Left as typed. A cell that silently replaced it with 0 would lose what the user meant,
+            // and a cell that refused would be refusing for a reason it cannot explain.
+            if (!isNumber(typed)) return Optional.of("Not a number.");
+            Optional<String> refused = Values.writeNumber(ctx, Double.parseDouble(typed.trim()));
+            if (refused.isEmpty()) shownIn[0].setPromptText(zero);
+            return refused;
         });
         shownIn[0] = field;
         field.setPrefColumnCount(whole ? 8 : 10);
@@ -241,9 +249,9 @@ public final class BasicsEditors {
                 current = 0;
             }
             double next = PickRules.step(current, whole, field.getText(), direction, shift);
-            Fields.show(field, whole ? Long.toString(Math.round(next)) : trim(next));
-            Values.setNumber(ctx, next);
-            if (!unreadNumber(ctx)) field.setPromptText(zero);
+            Optional<String> refused = Fields.show(field, whole ? Long.toString(Math.round(next)) : trim(next),
+                    () -> Values.writeNumber(ctx, next));
+            if (refused.isEmpty()) field.setPromptText(zero);
         }, nothingToStep);
     }
 
@@ -276,8 +284,8 @@ public final class BasicsEditors {
      */
     public static Node character(ValueContext ctx) {
         String held = ctx.value(Character.class).map(PickRules::charLabel).orElse("");
-        TextField field = Fields.committing(held, "a", typed ->
-                PickRules.charFrom(typed).ifPresent(ctx::set));
+        TextField field = Fields.writing(held, "a", typed ->
+                PickRules.charFrom(typed).map(c -> ctx.set(c)).orElse(Optional.of("Not a character.")));
         field.setPrefColumnCount(6);
         field.setTooltip(new Tooltip("A character is text: one letter of a string, or what OCR reads. "
                 + "To press something on the keyboard, use a Key instead.\n"
@@ -302,8 +310,7 @@ public final class BasicsEditors {
                 pick.setMinWidth(36);
                 pick.setTooltip(new Tooltip(String.format("U+%04X", (int) c)));
                 pick.setOnAction(e -> {
-                    Fields.show(field, PickRules.charLabel(c));
-                    ctx.set(c);
+                    Fields.show(field, PickRules.charLabel(c), () -> ctx.set(c));
                     if (stage[0] != null) stage[0].close();
                 });
                 buttons.getChildren().add(pick);
