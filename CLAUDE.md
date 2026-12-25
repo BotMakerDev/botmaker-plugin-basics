@@ -97,7 +97,7 @@ pins into the *published* pom, without the parent. Its build pins (`flatten` 1.4
 3.11.0) date from when **JitPack ran Maven 3.6.1**, which refuses
 to execute a plugin whose own prerequisite exceeds it — the tag is then pushed, permanent, and resolves to
 nothing. Three release chains died that way. Since 2026-10-12 the build is `.jitpack/build.sh` (umbrella doc
-43 §6), Maven 3.9.9, and that is the ceiling `JitpackPluginsGate` holds.
+43 §6), Maven 3.9.9, and that is the ceiling sluice's `MavenPrerequisite` holds.
 
 Releases are cut from the umbrella only: `sluice --plugin-basics <version>`. A `--studio-api`, a
 `--plugin-toolkit` or a `--plugin-parent` owes one here, and a release here owes `--sdk`: sluice's owed gate
