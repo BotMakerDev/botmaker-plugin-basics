@@ -41,4 +41,11 @@ class DurationPartsTest {
     void hours_have_no_upper_bound() {
         assertEquals(new DurationParts(30, 0, 0, 0), DurationParts.of(30 * 3_600_000L));
     }
+
+    @Test
+    void a_length_past_the_longest_is_the_longest() {
+        assertEquals(Long.MAX_VALUE, DurationParts.of(0).with(Unit.HOURS, Long.MAX_VALUE).total());
+        assertEquals(Long.MAX_VALUE, DurationParts.of(Long.MAX_VALUE).with(Unit.SECONDS, 59).total());
+        assertEquals(DurationParts.of(Long.MAX_VALUE), DurationParts.of(Long.MAX_VALUE).step(Unit.HOURS, 1));
+    }
 }

@@ -43,7 +43,7 @@ import java.util.OptionalDouble;
 import java.util.OptionalLong;
 
 /**
- * The widgets for {@link BasicsTypes}' eleven.
+ * The widgets for the types {@link BasicsTypes} lists.
  *
  * <h2>This is not a second toolkit, and the rule that keeps it from becoming one</h2>
  *

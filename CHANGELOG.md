@@ -29,6 +29,8 @@ heading in that module's own release commit.
   last digit, and a step past the last number, or from a text that is no number, does nothing.
 - A letter in a box of the Duration window keeps the number the box had; it was read as `0`.
 - A day or a month shown read-only shows its expression when it is not a plain value; it was blank.
+- A negative duration's pill shows its length with the sign, `-5s`; it said `0s`. In the Duration window, a length past
+  the longest one is the longest; it became `0s` (2026-12-25).
 
 ## [0.15.1] — 2026-12-23
 

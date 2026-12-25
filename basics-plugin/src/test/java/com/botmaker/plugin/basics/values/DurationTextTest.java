@@ -21,6 +21,12 @@ class DurationTextTest {
     }
 
     @Test
+    void spells_a_negative_length_with_its_sign() {
+        assertEquals("-1m30s", DurationText.spell(-90_000));
+        assertEquals("-" + DurationText.spell(Long.MAX_VALUE), DurationText.spell(Long.MIN_VALUE));
+    }
+
+    @Test
     void says_it_in_words() {
         assertEquals("no wait", DurationText.words(0));
         assertEquals("1 minute 30 seconds", DurationText.words(90_000));

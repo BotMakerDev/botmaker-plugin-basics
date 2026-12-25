@@ -38,17 +38,27 @@ record DurationParts(long hours, long minutes, long seconds, long millis) {
         return new DurationParts(t / 3_600_000L, t / 60_000L % 60, t / 1_000L % 60, t % 1_000L);
     }
 
+    /** The length in millis, or the longest a {@code long} holds for one past it. */
     long total() {
-        return Math.max(0L, hours * 3_600_000L + minutes * 60_000L + seconds * 1_000L + millis);
+        try {
+            long total = millis;
+            total = Math.addExact(total, Math.multiplyExact(seconds, Unit.SECONDS.millis()));
+            total = Math.addExact(total, Math.multiplyExact(minutes, Unit.MINUTES.millis()));
+            total = Math.addExact(total, Math.multiplyExact(hours, Unit.HOURS.millis()));
+            return Math.max(0L, total);
+        } catch (ArithmeticException tooLong) {
+            return Long.MAX_VALUE;
+        }
     }
 
     DurationParts normalised() {
         return of(total());
     }
 
-    /** One spinner click: the whole length moves by one of {@code unit}, carrying, never below zero. */
+    /** One spinner click: the whole length moves by one of {@code unit}, carrying, never below zero or past the longest. */
     DurationParts step(Unit unit, int delta) {
-        return of(total() + delta * unit.millis());
+        long moved = total() + delta * unit.millis();
+        return of(delta > 0 && moved < 0 ? Long.MAX_VALUE : moved);
     }
 
     /** What was typed into one box, the others kept; negative is zero. */

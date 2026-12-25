@@ -62,14 +62,11 @@ import java.util.List;
  * {@code parse(…)}. A generated file holds no expression that can throw at class initialisation, which is
  * what it means for a bot never to fail to start because of its own configuration.
  *
- * <h2>The SDK overrides two of these, and that is legal</h2>
+ * <h2>The SDK overrides one of these, and that is legal</h2>
  *
- * <p>{@code Duration} and {@code Color} are declared here and get plain editors here; the SDK offers better
- * ones through {@code slotEditors()} and the host asks the user which to use. Neither could move: the SDK's
- * colour picker samples a frozen frame of the <em>capture target</em>, whose list is in the SDK's own file
- * and which no other plugin may read, and its duration editor rewrites {@code Wait.time(x)} into
- * {@code Wait.between(min, max)}, which names an SDK type. <b>This is the one place a type is named twice,
- * and it is named for two different reasons.</b>
+ * <p>{@code Color} is declared here and gets a plain editor here; the SDK offers another one, and the host asks
+ * the user which to use. The SDK's could not move here: it samples a frozen frame of the <em>capture target</em>,
+ * whose list is in the SDK's own file and which no other plugin may read.
  *
  * <h2>Each field is a type, listed in the order a picker offers them</h2>
  *

@@ -18,9 +18,13 @@ final class DurationText {
 
     private DurationText() {}
 
-    /** {@code 0s}, {@code 250ms}, {@code 1m30s}, {@code 1h5s} — the largest units first, zeroes dropped. */
+    /**
+     * {@code 0s}, {@code 250ms}, {@code 1m30s}, {@code 1h5s} — the largest units first, zeroes dropped, and a
+     * negative length with its sign: {@code -5s}.
+     */
     static String spell(long millis) {
-        if (millis <= 0) return "0s";
+        if (millis == 0) return "0s";
+        if (millis < 0) return "-" + spell(-Math.max(millis, -Long.MAX_VALUE));
         DurationParts p = DurationParts.of(millis);
         StringBuilder out = new StringBuilder();
         if (p.hours() > 0) out.append(p.hours()).append('h');

@@ -14,8 +14,8 @@ names the class, 2026-10-27; formerly `com.github.BotMakerDev:botmaker-plugin-ba
 nothing else.** It is the module `basics-plugin` of the repository's aggregator `pom.xml` (2026-12-19, the naming
 standard of plan `../docs/superpowers/plans/2026-12-19-sdk-split.md`); the aggregator keeps the version, the old
 coordinate and the pins, the one pom sluice reads. Nothing
-here runs in a bot. The SDK depends on it so a project can edit JDK values, and a project started from the
-*Base* template depends on it directly so its Parameters window offers any type at all.
+here runs in a bot. The SDK depends on it so a project can edit JDK values. Studio creates a project naming no
+plugin, so one that uses no plugin bringing basics adds it itself; never beside a plugin that brings it.
 
 Fourteen types, in `com.botmaker.plugin.basics.values`: `String`, `boolean`, `int`, `long`, `double`, `char`,
 `java.awt.Color`, `LocalDate`, `LocalTime`, `Duration`, the enums `DayOfWeek` and `Month`, `OffsetTime` and
