@@ -35,7 +35,9 @@ its own.
   words) draws `Duration`, and `TimeDial` (a 24h two-ring clock) draws `LocalTime` and `OffsetTime`.
 - **The pickers' rules are pure and tested without a screen**: `PickRules`, `DurationParts`/`DurationText`,
   `ClockDial`/`TimeText`. Both views write only through `BasicsEditors.commit` — what was picked, and only
-  when it differs from what was read — so opening a picker and pressing OK leaves the file byte-identical.
+  when it differs from what was read — so opening a picker and pressing OK leaves the file byte-identical. The text
+  and number fields keep the same rule through `Fields.committing`, and show what they wrote another way (a step, ⤢'s
+  OK) with `Fields.show`; `BasicsEditorsTest` visits them on the toolkit's `TestScreen`.
 
 ## The two rules that decide everything here
 

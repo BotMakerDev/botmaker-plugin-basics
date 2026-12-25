@@ -4,13 +4,14 @@
 package com.botmaker.plugin.basics.values;
 
 import com.botmaker.plugin.api.slot.ValueContext;
-import com.botmaker.plugin.toolkit.Editors;
 import com.botmaker.plugin.toolkit.Fields;
 import com.botmaker.plugin.toolkit.Modals;
 import com.botmaker.plugin.toolkit.Pills;
 import com.botmaker.plugin.toolkit.Slots;
 import com.botmaker.plugin.toolkit.Styles;
 import com.botmaker.plugin.toolkit.Values;
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanBinding;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -72,27 +73,53 @@ import java.time.ZoneOffset;
  */
 public final class BasicsEditors {
 
+    /** What an empty text field says. */
+    private static final String TEXT_PROMPT = "text";
+
     private BasicsEditors() {
     }
 
     /**
      * Text: a field that commits on Enter and on losing focus, and ⤢, which opens it as a multi-line editor
-     * for text too long for a row (picker 6e3). OK writes; Cancel writes nothing.
+     * for text too long for a row (picker 6e3). OK writes a changed text; Cancel writes nothing.
+     *
+     * <p>A text of several lines, or with a tab, is only shown in the row: a one-line field drops both, so an edit
+     * there would lose them. ⤢ edits it.
      */
     public static Node text(ValueContext ctx) {
-        Node field = Editors.text(ctx, "text");
+        TextField[] shownIn = new TextField[1];
+        TextField field = Fields.committing("", "", typed -> {
+            if (ctx.set(typed).isEmpty()) shownIn[0].setPromptText(TEXT_PROMPT);
+        });
+        shownIn[0] = field;
+        showText(field, Values.text(ctx, ""),
+                ctx.value(String.class).isPresent() ? TEXT_PROMPT : Slots.sourceOr(ctx, TEXT_PROMPT));
         Button expand = Pills.icon("⤢", () -> {
             TextArea area = new TextArea(Values.text(ctx, ""));
             area.setWrapText(true);
             area.setPrefRowCount(8);
             area.setPrefColumnCount(40);
-            Modals.form(ctx, "Text", area, () -> ctx.set(area.getText()));
+            String before = area.getText();
+            Modals.form(ctx, "Text", area, () -> {
+                String after = area.getText();
+                if (after.equals(before) || ctx.set(after).isPresent()) return;
+                showText(field, after, TEXT_PROMPT);
+            });
         });
         expand.setTooltip(new Tooltip("Edit as several lines"));
         HBox row = new HBox(4, field, expand);
         row.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(field, Priority.ALWAYS);
         return row;
+    }
+
+    /** Shows {@code text} in the row's field, which can be typed in only when it holds the whole of it. */
+    private static void showText(TextField field, String text, String prompt) {
+        Fields.show(field, text);
+        field.setPromptText(prompt);
+        boolean whole = field.getText().equals(text);
+        field.setEditable(whole);
+        field.setTooltip(whole ? null : new Tooltip("This text has several lines or a tab: ⤢ edits it"));
     }
 
     /**
@@ -179,23 +206,33 @@ public final class BasicsEditors {
      * serves an {@code int} field and a {@code long} one without either of them writing {@code 3.0}.
      * Unreadable text is left alone rather than written as zero: somebody halfway through typing
      * {@code -} has not asked for anything yet.
+     *
+     * <p>An expression the host cannot read is the empty field's prompt, as written, and there is no step from it
+     * until a number is typed.
      */
     private static Node number(ValueContext ctx, boolean whole) {
-        double held = Values.number(ctx, whole ? 0 : 0.0);
-        String shown = Slots.isEmpty(ctx) ? "" : whole ? Long.toString(Math.round(held)) : trim(held);
+        double held = Values.number(ctx, Double.NaN);
+        String shown = Slots.isEmpty(ctx) || Double.isNaN(held) ? ""
+                : whole ? Long.toString(Math.round(held)) : trim(held);
+        String zero = whole ? "0" : "0.0";
+        TextField[] shownIn = new TextField[1];
         // No range (2026-10-29): a plain number holds any value; a value with limits is a type of its own.
-        TextField field = Fields.committing(shown, whole ? "0" : "0.0", typed -> {
+        TextField field = Fields.committing(shown, unreadNumber(ctx) ? Slots.raw(ctx) : zero, typed -> {
             try {
                 Values.setNumber(ctx, Double.parseDouble(typed.trim()));
+                if (!unreadNumber(ctx)) shownIn[0].setPromptText(zero);
             } catch (NumberFormatException notANumber) {
                 // Left as typed. A cell that silently replaced it with 0 would lose what the user meant,
                 // and a cell that refused would be refusing for a reason it cannot explain.
             }
         });
+        shownIn[0] = field;
         field.setPrefColumnCount(whole ? 8 : 10);
 
         // The stepper (picker 6e3): ▲/▼, the arrow keys and the wheel move by one, or by the last decimal place
         // shown; Shift is ×10. Each step writes, like typing a number and pressing Enter.
+        BooleanBinding nothingToStep = Bindings.createBooleanBinding(
+                () -> !isNumber(field.getText()) && unreadNumber(ctx), field.textProperty());
         return Fields.stepped(field, (direction, shift) -> {
             double current;
             try {
@@ -204,9 +241,24 @@ public final class BasicsEditors {
                 current = 0;
             }
             double next = PickRules.step(current, whole, field.getText(), direction, shift);
-            field.setText(whole ? Long.toString(Math.round(next)) : trim(next));
+            Fields.show(field, whole ? Long.toString(Math.round(next)) : trim(next));
             Values.setNumber(ctx, next);
-        });
+            if (!unreadNumber(ctx)) field.setPromptText(zero);
+        }, nothingToStep);
+    }
+
+    /** Whether the slot holds an expression the host reads no number from. */
+    private static boolean unreadNumber(ValueContext ctx) {
+        return Double.isNaN(Values.number(ctx, Double.NaN)) && !Slots.isEmpty(ctx);
+    }
+
+    private static boolean isNumber(String typed) {
+        try {
+            Double.parseDouble(typed.trim());
+            return true;
+        } catch (NumberFormatException notANumber) {
+            return false;
+        }
     }
 
     /**
@@ -250,7 +302,7 @@ public final class BasicsEditors {
                 pick.setMinWidth(36);
                 pick.setTooltip(new Tooltip(String.format("U+%04X", (int) c)));
                 pick.setOnAction(e -> {
-                    field.setText(PickRules.charLabel(c));
+                    Fields.show(field, PickRules.charLabel(c));
                     ctx.set(c);
                     if (stage[0] != null) stage[0].close();
                 });

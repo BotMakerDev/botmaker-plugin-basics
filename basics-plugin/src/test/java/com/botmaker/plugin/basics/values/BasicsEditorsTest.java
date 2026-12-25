@@ -4,17 +4,152 @@
 package com.botmaker.plugin.basics.values;
 
 import com.botmaker.plugin.toolkit.testing.TestContexts;
+import com.botmaker.plugin.toolkit.testing.TestScreen;
+import javafx.event.ActionEvent;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.control.Button;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.stage.Window;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.LocalTime;
+import java.util.List;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The editors' pills and their one write rule. No JavaFX needed. */
+/** The editors' pills and their one write rule, and what a visit to a field writes. */
 class BasicsEditorsTest {
+
+    @Test
+    void a_text_of_several_lines_is_shown_and_kept() {
+        String held = "a\nb\tc";
+        var slot = TestContexts.typedSlot(String.class, "\"a\\nb\\tc\"").withValue(held);
+        TestScreen.visit(() -> BasicsEditors.text(slot), field -> {
+            assertFalse(field.isEditable());
+            field.fireEvent(new ActionEvent());
+        });
+        assertEquals(0, slot.writes());
+        assertEquals(held, slot.value());
+    }
+
+    @Test
+    void an_unreadable_text_is_the_prompt_until_something_is_typed() {
+        var slot = TestContexts.typedSlot(String.class, "File.separator");
+        TestScreen.visit(() -> BasicsEditors.text(slot),
+                field -> assertEquals("File.separator", field.getPromptText()));
+        assertEquals(0, slot.writes());
+        TestScreen.visit(() -> BasicsEditors.text(slot), field -> field.setText("x"));
+        assertEquals("x", slot.value());
+    }
+
+    @Test
+    void ok_in_the_window_of_several_lines_is_what_the_row_shows() {
+        var slot = TestContexts.typedSlot(String.class, "\"old\"").withValue("old");
+        TestScreen.visit(() -> BasicsEditors.text(slot), field -> {
+            okInTheWindow(field, "new");
+            assertEquals("new", field.getText());
+            assertTrue(field.isEditable());
+        });
+        assertEquals("new", slot.value());
+        assertEquals(1, slot.writes());
+
+        TestScreen.visit(() -> BasicsEditors.text(slot), field -> {
+            okInTheWindow(field, "two\nlines");
+            assertFalse(field.isEditable());
+        });
+        assertEquals("two\nlines", slot.value());
+        assertEquals(2, slot.writes());
+    }
+
+    @Test
+    void ok_on_an_unchanged_text_writes_nothing() {
+        var slot = TestContexts.typedSlot(String.class, "File.separator");
+        TestScreen.visit(() -> BasicsEditors.text(slot), field -> okInTheWindow(field, ""));
+        assertEquals(0, slot.writes());
+    }
+
+    @Test
+    void a_number_only_visited_keeps_its_spelling() {
+        var slot = TestContexts.typedSlot(int.class, "1_000").withValue(1000);
+        TestScreen.visit(() -> BasicsEditors.whole(slot), field -> assertEquals("1000", field.getText()));
+        assertEquals(0, slot.writes());
+    }
+
+    @Test
+    void an_unreadable_number_is_the_prompt_and_takes_no_step() {
+        var slot = TestContexts.typedSlot(int.class, "Integer.MAX_VALUE");
+        TestScreen.visit(() -> BasicsEditors.whole(slot), field -> {
+            assertEquals("", field.getText());
+            assertEquals("Integer.MAX_VALUE", field.getPromptText());
+            assertTrue(button(field, "▲").isDisabled());
+            up(field);
+        });
+        assertEquals(0, slot.writes());
+        TestScreen.visit(() -> BasicsEditors.whole(slot), field -> {
+            field.setText("5");
+            assertFalse(button(field, "▲").isDisabled());
+            up(field);
+        });
+        assertEquals(6, slot.value());
+        assertEquals(1, slot.writes());
+    }
+
+    /** Once a number or a text is written, the expression it replaced is shown no more. */
+    @Test
+    void a_replaced_expression_leaves_the_prompt() {
+        var number = TestContexts.typedSlot(int.class, "Integer.MAX_VALUE");
+        TestScreen.visit(() -> BasicsEditors.whole(number), field -> {
+            field.setText("5");
+            field.fireEvent(new ActionEvent());
+            field.setText("");
+            assertEquals("0", field.getPromptText());
+            assertFalse(button(field, "▲").isDisabled());
+        });
+        assertEquals(5, number.value());
+        var text = TestContexts.typedSlot(String.class, "File.separator");
+        TestScreen.visit(() -> BasicsEditors.text(text), field -> {
+            field.setText("x");
+            field.fireEvent(new ActionEvent());
+            assertEquals("text", field.getPromptText());
+        });
+    }
+
+    private static void up(TextField field) {
+        field.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.UP, false, false, false, false));
+    }
+
+    /** ⤢, {@code text} typed in its window, OK. */
+    private static void okInTheWindow(TextField field, String text) {
+        List<Window> before = List.copyOf(Window.getWindows());
+        button(field, "⤢").fire();
+        Parent window = Window.getWindows().stream().filter(each -> !before.contains(each)).findFirst().orElseThrow()
+                .getScene().getRoot();
+        ((TextArea) find(window, TextArea.class::isInstance)).setText(text);
+        ((Button) find(window, each -> each instanceof Button button && button.isDefaultButton())).fire();
+    }
+
+    private static Button button(TextField field, String label) {
+        return (Button) find(field.getParent(), each -> each instanceof Button one && label.equals(one.getText()));
+    }
+
+    private static Node find(Node from, Predicate<Node> wanted) {
+        if (wanted.test(from)) return from;
+        if (from instanceof Parent parent) {
+            for (Node child : parent.getChildrenUnmodifiable()) {
+                Node found = find(child, wanted);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
 
     @Test
     void a_duration_pill_says_the_length_the_source_or_an_invitation() {

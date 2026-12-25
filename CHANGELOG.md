@@ -7,6 +7,16 @@ tags the umbrella's `release.sh` cuts. Write under `## [Unreleased]`: the versio
 while the prose is being written — it is what the decide pass computes — and the release stamps it onto the
 heading in that module's own release commit.
 
+## [Unreleased]
+
+### Fixed
+
+- **A text or number field only visited keeps what the bot wrote** (2026-12-25): line breaks and tabs, `1_000`, and an
+  expression that is not a plain value, which the field now shows as its prompt. The steps of such a number wait until
+  a number is typed.
+- A text of several lines, or with a tab, is only shown in its row; ⤢ edits it. After OK there the row shows the new
+  text, and OK on an unchanged text writes nothing.
+
 ## [0.15.1] — 2026-12-23
 
 ### Changed
